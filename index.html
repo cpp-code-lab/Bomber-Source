@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Evil Bomber</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #131722; --panel-2: #1a1f2e; --border: #242b3d;
+    --text: #e6e9f0; --muted: #8b93a7; --accent: #5b8cff;
+    --green: #2ecc71; --red: #ff5566; --yellow: #f5b041;
+    --radius: 10px; 
+    --font: 'Roboto Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body, input, select, textarea, button { font-family: var(--font) !important; }
+  body { background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; min-height: 100vh; overflow-x: hidden; }
+  a { color: var(--accent); text-decoration: none; }
+  
+  #app { display: flex; flex-direction: column; min-height: 100vh; width: 100%; }
+  
+  /* Sidebar */
+  aside { background: var(--panel); border-bottom: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  aside .brand { font-weight: 700; font-size: 16px; letter-spacing: -0.5px; margin-bottom: 10px; }
+  aside .brand span { color: var(--accent); }
+  aside .nav-group { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+  aside button { background: transparent; border: none; color: var(--muted); padding: 8px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.15s; flex: 1; justify-content: center; font-weight: 500; }
+  aside button:hover { background: var(--panel-2); color: var(--text); }
+  aside button.active { background: var(--panel-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+  aside .spacer { flex: 1; display: none; }
+  
+  .action-buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; width: 100%; border-top: 1px solid var(--border); padding-top: 14px; }
+  .action-buttons button { width: 100%; justify-content: center; padding: 10px; border-radius: 8px; font-weight: 600; font-size: 12px; }
+  .owner-btn { color: var(--yellow); border: 1px solid var(--border); background: rgba(245,176,65,0.05); display: none; }
+  .owner-btn:hover { background: rgba(245,176,65,.15); border-color: var(--yellow); }
+  .exit-owner-btn { color: var(--accent); border: 1px solid var(--accent); background: rgba(91,140,255,0.05); display: none; }
+  .exit-owner-btn:hover { background: rgba(91,140,255,.15); }
+  .logout-btn { color: var(--red); border: 1px solid var(--border); background: transparent; }
+  .logout-btn:hover { border-color: var(--red); background: rgba(255,85,102,.1); }
+
+  @media (min-width: 900px) {
+    #app { display: grid; grid-template-columns: 240px 1fr; }
+    aside { border-bottom: none; border-right: 1px solid var(--border); padding: 24px 16px; height: 100vh; position: sticky; top: 0; }
+    aside .nav-group { flex-direction: column; }
+    aside button { text-align: left; justify-content: flex-start; width: 100%; flex: none; }
+    aside button.active { box-shadow: inset 3px 0 0 var(--accent); background: rgba(91,140,255,0.1); }
+    aside .spacer { display: block; }
+  }
+
+  main { padding: 24px 16px 80px; width: 100%; overflow-y: auto; flex: 1; }
+  @media (min-width: 900px) { main { padding: 32px 40px; } }
+
+  .view { display: none; width: 100%; max-width: 1200px; margin: 0 auto; }
+  .view.on { display: block; }
+  .view h2 { font-size: 18px; margin-bottom: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+
+  .grid { display: grid; gap: 16px; width: 100%; }
+  .g2 { grid-template-columns: 1fr; }
+  .g3 { grid-template-columns: 1fr; }
+  @media (min-width: 600px) { .g2 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; width: 100%; overflow-wrap: break-word; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+  .card .label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; font-weight: 600; }
+  .card .value { font-size: 24px; font-weight: 700; }
+  .card .value.green { color: var(--green); }
+  .card .value.yellow { color: var(--yellow); }
+
+  .pro-active-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(46, 204, 113, 0.08); border: 1px solid rgba(46, 204, 113, 0.25);
+    color: var(--green); padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    box-shadow: 0 0 15px rgba(46, 204, 113, 0.05);
+  }
+  .pro-active-badge .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); animation: pulse-green 2s infinite alternate; }
+
+  .pro-system-status {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(46, 204, 113, 0.08); border: 1px solid rgba(46, 204, 113, 0.25);
+    color: var(--green); padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700;
+    box-shadow: 0 0 15px rgba(46, 204, 113, 0.05);
+  }
+  .pro-system-status .dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); animation: pulse-green 2s infinite alternate; }
+  
+  @keyframes pulse-green {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.7); }
+    70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(46, 204, 113, 0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(46, 204, 113, 0); }
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; display: block; overflow-x: auto; white-space: nowrap; }
+  @media (min-width: 600px) { table { display: table; white-space: normal; } }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; background: var(--panel-2); }
+  td { font-size: 12px; font-weight: 500; }
+  tr:hover td { background: var(--panel-2); }
+
+  .val-cell { display: flex; align-items: center; height: 100%; min-height: 24px; }
+  .infinity-text { font-size: 20px; font-weight: 700; color: var(--yellow); line-height: 1; transform: translateY(1px); }
+
+  .form-row { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: flex-end; width: 100%; }
+  .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 140px; width: 100%; }
+  .field label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  input, select, textarea { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-size: 12px; outline: none; width: 100%; max-width: 100%; transition: 0.15s; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 100px; }
+
+  .btn { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: 0.15s; width: 100%; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  @media (min-width: 600px) { .btn { width: auto; } }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.ghost:hover { border-color: var(--muted); }
+  .btn.yellow { background: var(--yellow); color: #000; }
+  .btn.danger { background: var(--red); }
+  .btn.small { padding: 6px 12px; font-size: 11px; width: auto; }
+
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+  .badge.on { background: rgba(46,204,113,.15); color: var(--green); border: 1px solid rgba(46,204,113,.2); }
+  .badge.off { background: rgba(255,85,102,.15); color: var(--red); border: 1px solid rgba(255,85,102,.2); }
+
+  #loginScreen, #bannedScreen { display: flex; align-items: center; justify-content: center; min-height: 100vh; width: 100%; padding: 20px; }
+  .login-box { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 40px 30px; width: 100%; max-width: 420px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+  .login-box h2 { font-size: 24px; margin-bottom: 12px; font-weight: 700; letter-spacing: -0.5px; }
+  .login-box p { color: var(--muted); font-size: 12px; margin-bottom: 30px; line-height: 1.6; }
+  .login-box input { text-align: center; font-size: 16px; padding: 14px; margin-bottom: 20px; }
+  
+  .help-btn { display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(91, 140, 255, 0.1); color: var(--accent); border: 1px solid rgba(91, 140, 255, 0.3); border-radius: 8px; padding: 12px; font-size: 12px; font-weight: 600; margin-top: 20px; cursor: pointer; text-decoration: none; transition: all 0.2s ease; width: 100%; }
+  .help-btn:hover { background: rgba(91, 140, 255, 0.2); border-color: var(--accent); transform: translateY(-1px); }
+  .help-btn svg { width: 16px; height: 16px; fill: currentColor; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; left: 24px; background: var(--panel-2); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: 14px 18px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.5); transform: translateY(150%); transition: transform .3s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 100; max-width: 380px; margin: 0 auto; font-weight: 500; }
+  @media (min-width: 600px) { .toast { left: auto; margin: 0; } }
+  .toast.on { transform: translateY(0); }
+  .toast.err { border-left-color: var(--red); }
+  .toast.ok { border-left-color: var(--green); }
+
+  .progress-bar { height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; margin: 10px 0; width: 100%; }
+  .progress-bar > div { height: 100%; background: var(--accent); transition: width .2s; }
+
+  .pulse { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .pulse.green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .pulse.red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  .fb-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; cursor: pointer; transition: 0.2s; }
+  .fb-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(91,140,255,0.1); }
+  @media (min-width: 600px) { .fb-card { flex-direction: row; justify-content: space-between; align-items: center; } }
+  .fb-card:last-child { margin-bottom: 0; }
+  
+  .stat-box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .stat-box .num { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .stat-box .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+</style>
+</head>
+<body>
+
+<!-- BANNED SCREEN -->
+<div id="bannedScreen" style="display:none;">
+  <div class="login-box" style="border-color:var(--red);">
+    <h2 style="color:var(--red); margin-bottom: 20px;">Account Banned</h2>
+    <p>You have been banned or deleted by the Owner. You cannot access the console or send SMS.</p>
+    <a href="https://t.me/TheEvilDev" target="_blank" class="btn danger" style="text-decoration:none; display:block; margin-top:20px;">Contact Owner to Appeal</a>
+  </div>
+</div>
+
+<!-- LOGIN SCREEN -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h2>The Evil <span style="color:var(--red)">Bomber</span></h2>
+    <p>Enter your Telegram Chat ID to access your dashboard.</p>
+    
+    <input type="text" id="loginIdInput" placeholder="Telegram Chat ID" autocomplete="off">
+    <button class="btn" id="loginBtn" style="margin-bottom: 12px;">Login</button>
+    
+    <a href="https://t.me/InfousersTgbot" target="_blank" class="help-btn">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 0 0-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .24z"/></svg>
+      Get Chat ID from @InfousersTgbot
+    </a>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none;">
+  <aside>
+    <div class="brand">The Evil <span>Bomber</span></div>
+    
+    <div id="userNav" class="nav-group">
+      <button data-view="profile" class="active">👤 Profile</button>
+      <button data-view="bomb">🚀 Bomb SMS</button>
+    </div>
+
+    <div id="ownerNav" class="nav-group" style="display:none;">
+      <button data-view="owner-dash">👑 Dashboard</button>
+      <button data-view="owner-users">👥 Manage Users</button>
+      <button data-view="owner-view-fb">🔥 View Firebase</button>
+      <button data-view="owner-manage-fb">⚙️ Manage Firebase</button>
+    </div>
+
+    <div class="spacer"></div>
+    
+    <div class="action-buttons">
+      <button class="owner-btn" id="ownerAccessBtn">🔒 Login as Owner</button>
+      <button class="exit-owner-btn" id="exitOwnerBtn">🔓 Return to Dashboard</button>
+      <button class="logout-btn" id="logoutBtn">⏻ Logout</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- USER PROFILE -->
+    <div class="view on" id="view-profile">
+      <h2>Account Dashboard</h2>
+      
+      <div class="card" style="margin-bottom:24px; display:flex; align-items:center; gap:20px;">
+        <div style="width:60px; height:60px; background:var(--border); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px;">👤</div>
+        <div style="flex:1;">
+          <div style="font-size:16px; font-weight:700;" id="profName">Loading...</div>
+          <div style="color:var(--muted); font-size:12px; margin-top:4px;" id="profId">ID: ...</div>
+        </div>
+        <button class="btn ghost small" onclick="navigator.clipboard.writeText(CURRENT_UID); toast('ID Copied!', 'ok')">Copy ID</button>
+      </div>
+
+      <div class="grid g3">
+        <div class="card">
+          <div class="label">Available Credits</div>
+          <div class="value green" id="profCredits">--</div>
+        </div>
+        <div class="card">
+          <div class="label">Total SMS Sent</div>
+          <div class="value" id="profUses">0</div>
+        </div>
+        <div class="card" style="display:flex; align-items:center; justify-content:center;">
+          <button class="btn ghost" id="buyCreditsBtn" style="display:none; width:100%; border-color:var(--yellow); color:var(--yellow);">Contact Owner to Buy Credits</button>
+          <div id="statusGood" class="pro-active-badge" style="display:none;">
+            <div class="dot"></div> ACCOUNT ACTIVE
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOMB SMS -->
+    <div class="view" id="view-bomb">
+      <h2>Bomb SMS</h2>
+      <div class="card">
+        <div class="form-row"><div class="field"><label>Target Number</label><input id="sendNumber" placeholder="+919876543210"></div></div>
+        <div class="form-row"><div class="field"><label>Message</label><textarea id="sendMessage" placeholder="Your message here..."></textarea></div></div>
+        <div class="form-row">
+          <div class="field"><label>Speed</label>
+            <select id="sendSpeed">
+              <option value="0.05">Fast</option>
+              <option value="0.2" selected>Medium</option>
+              <option value="0.5">Slow</option>
+            </select>
+          </div>
+          <div class="field"><label>Count</label><input id="sendCount" type="number" value="1" min="1"></div>
+          <button class="btn" id="sendStart">Start Bombing</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:24px" id="sendProgress" hidden>
+        <div class="label">Progress</div>
+        <div class="progress-bar"><div id="progFill" style="width:0%"></div></div>
+        <div id="progText" style="margin-top:12px;color:var(--muted); font-weight:600;"></div>
+      </div>
+    </div>
+
+    <!-- OWNER DASHBOARD -->
+    <div class="view" id="view-owner-dash">
+      <h2>Owner Dashboard</h2>
+      <div class="grid g3" style="margin-bottom: 24px;">
+        <div class="card">
+          <div class="label">Total Users</div>
+          <div class="value" id="statTotalUsers">0</div>
+        </div>
+        <div class="card">
+          <div class="label">System Credits</div>
+          <div class="value yellow">∞</div>
+        </div>
+        <div class="card">
+          <div class="label">System Status</div>
+          <div class="pro-system-status">
+            <div class="dot"></div> ONLINE
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label" style="margin-bottom:16px;">Quick Actions</div>
+        <div class="grid g2">
+          <button class="btn ghost" onclick="switchView('owner-users')">👥 Manage Users</button>
+          <button class="btn ghost" onclick="switchView('owner-manage-fb')">⚙️ Add/Remove Firebase</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OWNER MANAGE USERS -->
+    <div class="view" id="view-owner-users">
+      <h2>Manage Users</h2>
+      
+      <div class="grid g2" style="margin-bottom:24px;">
+        <div class="card">
+          <div class="label">Give Credits</div>
+          <div class="form-row" style="margin-top:16px">
+            <div class="field"><label>User ID</label><input id="adminTargetUid" placeholder="e.g. 123456789"></div>
+            <div class="field"><label>Amount</label><input id="adminCreditAmount" type="number" value="50"></div>
+            <button class="btn" id="adminGiveCredits">+ Add</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="label">Ban / Unban User</div>
+          <div class="form-row" style="margin-top:16px">
+            <div class="field"><label>User ID</label><input id="adminBanUid" placeholder="e.g. 123456789"></div>
+            <button class="btn danger" id="adminBanBtn">Ban</button>
+            <button class="btn ghost" id="adminUnbanBtn">Unban</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0;overflow:hidden">
+        <table>
+          <thead><tr><th>User ID</th><th>TG Name</th><th>TG Username</th><th>Credits</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="adminUserRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW FIREBASE -->
+    <div class="view" id="view-owner-view-fb">
+      <h2>View Firebase Status</h2>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table>
+          <thead><tr><th>Label</th><th>Status</th><th>Total Devices</th><th>Online</th><th>Offline</th></tr></thead>
+          <tbody id="viewFbRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MANAGE FIREBASE -->
+    <div class="view" id="view-owner-manage-fb">
+      <h2>Manage Firebase</h2>
+      
+      <div class="card" style="margin-bottom:24px;">
+        <div class="label">Add Firebase via Link</div>
+        <div class="form-row" style="margin-top:16px">
+          <div class="field"><label>Database URL</label><input id="newFbUrl" placeholder="https://xxx.firebaseio.com"></div>
+          <div class="field"><label>Label (Optional)</label><input id="newFbLabel" placeholder="Main Node"></div>
+          <button class="btn" id="addFbBtn">+ Add Firebase</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="label" style="margin-bottom:16px;">Connected Databases (Click to view stats)</div>
+        <div id="manageFbList"></div>
+      </div>
+    </div>
+
+    <!-- FIREBASE DETAILS (SUB-VIEW) -->
+    <div class="view" id="view-owner-fb-details">
+      <h2 style="display:flex; align-items:center; gap:12px;">
+        <button class="btn ghost small" onclick="switchView('owner-manage-fb')" style="padding:8px; border-radius:50%; width:36px; height:36px; flex:none;">←</button>
+        <span id="detailFbLabel">Firebase Details</span>
+      </h2>
+      
+      <div class="card" style="margin-bottom: 20px;">
+        <div class="label">Database URL</div>
+        <div class="mono" style="font-size:13px; color:var(--accent); word-break:break-all;" id="detailFbUrl">...</div>
+      </div>
+
+      <div class="grid g3">
+        <div class="stat-box">
+          <div class="num" style="color:var(--accent);" id="detailTotalDevices">0</div>
+          <div class="lbl">Total Devices</div>
+        </div>
+        <div class="stat-box">
+          <div class="num" style="color:var(--green);" id="detailOnline">0</div>
+          <div class="lbl">Online</div>
+        </div>
+        <div class="stat-box">
+          <div class="num" style="color:var(--red);" id="detailOffline">0</div>
+          <div class="lbl">Offline</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- OWNER MODAL -->
+<div id="ownerModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:200;align-items:center;justify-content:center;padding:16px;">
+  <div class="card" style="width:100%;max-width:380px;border-color:var(--yellow);">
+    <h3 style="margin-bottom:10px;color:var(--yellow);font-size:16px;">Owner Verification</h3>
+    <p style="color:var(--muted);font-size:12px;margin-bottom:16px;">Enter the secret key to access the owner panel.</p>
+    <input type="password" id="ownerSecretInput" placeholder="Secret Owner Key" style="margin-bottom:20px">
+    <div style="display:flex;gap:12px">
+      <button class="btn ghost" id="ownerCancelBtn" style="flex:1">Cancel</button>
+      <button class="btn yellow" id="ownerVerifyBtn" style="flex:1">Verify</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==========================================
+// CONFIGURATION
+// ==========================================
+const OWNER_ID = "8803261206";
+const OWNER_SECRET = "OWNER_ACCESS_KEY_2006";
+const API_BASE = "/api";
+
+let CURRENT_UID = localStorage.getItem("nb_mock_uid") || "";
+let IS_OWNER = false;
+let USER_DATA = null;
+let ADMIN_KEY = "";
+
+const $ = (s) => document.querySelector(s);
+
+function toast(msg, kind = "") {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast on " + kind;
+  clearTimeout(t._h);
+  t._h = setTimeout(() => (t.className = "toast " + kind), 3200);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(API_BASE + path, {
+    ...opts,
+    headers: { 
+      "Content-Type": "application/json", 
+      "X-Admin-Key": ADMIN_KEY,
+      ...(opts.headers || {}) 
+    },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || "Request failed");
+  return body;
+}
+
+// ==========================================
+// LOGIN LOGIC
+// ==========================================
+$("#loginBtn").addEventListener("click", async () => {
+  const id = $("#loginIdInput").value.trim();
+  if (!id || isNaN(id)) return toast("Enter a valid numeric ID", "err");
+  
+  let tgName = "Telegram User";
+  let tgUsername = "user";
+
+  // If opened inside Telegram, grab real name
+  if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe.user) {
+    const u = window.Telegram.WebApp.initDataUnsafe.user;
+    if (u.id.toString() === id) {
+      tgName = u.first_name + (u.last_name ? " " + u.last_name : "");
+      tgUsername = u.username || "user";
+    }
+  }
+
+  try {
+    const res = await api("/login", { 
+      method: "POST", 
+      body: JSON.stringify({ uid: parseInt(id), name: tgName, username: tgUsername }) 
+    });
+
+    if (!res.ok && res.error === "banned") {
+      $("#loginScreen").style.display = "none";
+      $("#app").style.display = "none";
+      $("#bannedScreen").style.display = "flex";
+      return;
+    }
+
+    CURRENT_UID = id;
+    IS_OWNER = res.is_owner;
+    USER_DATA = res.user;
+    
+    localStorage.setItem("nb_mock_uid", CURRENT_UID);
+    initDashboard();
+  } catch(e) {
+    toast("Server connection failed", "err");
+  }
+});
+
+$("#logoutBtn").addEventListener("click", () => {
+  localStorage.removeItem("nb_mock_uid");
+  location.reload();
+});
+
+if (CURRENT_UID) {
+  // Re-login silently on refresh
+  api("/login", { 
+    method: "POST", 
+    body: JSON.stringify({ uid: parseInt(CURRENT_UID) }) 
+  }).then(res => {
+    if (!res.ok && res.error === "banned") {
+      $("#loginScreen").style.display = "none";
+      $("#bannedScreen").style.display = "flex";
+    } else {
+      IS_OWNER = res.is_owner;
+      USER_DATA = res.user;
+      initDashboard();
+    }
+  }).catch(() => {
+    localStorage.removeItem("nb_mock_uid");
+    location.reload();
+  });
+}
+
+function initDashboard() {
+  $("#loginScreen").style.display = "none";
+  $("#bannedScreen").style.display = "none";
+  $("#app").style.display = "flex";
+  
+  $("#profId").textContent = "ID: " + CURRENT_UID;
+  
+  if (IS_OWNER) {
+    $("#profName").textContent = USER_DATA.name;
+    $("#ownerAccessBtn").style.display = "flex";
+    $("#profCredits").textContent = "∞";
+    $("#profCredits").className = "value yellow";
+  } else {
+    $("#profName").textContent = USER_DATA.name;
+    $("#ownerAccessBtn").style.display = "none";
+    $("#profCredits").textContent = USER_DATA.credits;
+    $("#profCredits").className = "value green";
+  }
+  $("#profUses").textContent = USER_DATA.uses || 0;
+  checkCreditStatus();
+}
+
+function checkCreditStatus() {
+  if (IS_OWNER) {
+    $("#statusGood").style.display = "flex";
+    $("#buyCreditsBtn").style.display = "none";
+    return;
+  }
+  
+  const credits = USER_DATA ? USER_DATA.credits : 0;
+  if (credits <= 0) {
+    $("#statusGood").style.display = "none";
+    $("#buyCreditsBtn").style.display = "block";
+  } else {
+    $("#statusGood").style.display = "flex";
+    $("#buyCreditsBtn").style.display = "none";
+  }
+}
+
+$("#buyCreditsBtn").addEventListener("click", () => {
+  window.open("https://t.me/TheEvilDev", "_blank");
+});
+
+// ==========================================
+// OWNER LOGIN / LOGOUT
+// ==========================================
+$("#ownerAccessBtn").addEventListener("click", () => {
+  $("#ownerModal").style.display = "flex";
+  $("#ownerSecretInput").value = "";
+});
+
+$("#ownerCancelBtn").addEventListener("click", () => {
+  $("#ownerModal").style.display = "none";
+});
+
+$("#ownerVerifyBtn").addEventListener("click", async () => {
+  const key = $("#ownerSecretInput").value;
+  ADMIN_KEY = key;
+  
+  try {
+    await api("/ping");
+    $("#ownerModal").style.display = "none";
+    toast("Owner verified", "ok");
+    switchToOwnerPanel();
+  } catch (e) {
+    toast("Invalid secret key", "err");
+    ADMIN_KEY = "";
+  }
+});
+
+function switchToOwnerPanel() {
+  $("#userNav").style.display = "none";
+  $("#ownerNav").style.display = "flex";
+  $("#ownerAccessBtn").style.display = "none";
+  $("#exitOwnerBtn").style.display = "flex"; 
+  switchView("owner-dash");
+  renderOwnerData();
+}
+
+$("#exitOwnerBtn").addEventListener("click", () => {
+  $("#userNav").style.display = "flex";
+  $("#ownerNav").style.display = "none";
+  $("#exitOwnerBtn").style.display = "none";
+  $("#ownerAccessBtn").style.display = "flex";
+  switchView("profile");
+  toast("Returned to user dashboard", "ok");
+});
+
+// ==========================================
+// OWNER DATA RENDERING (REAL API)
+// ==========================================
+async function renderOwnerData() {
+  try {
+    const state = await api("/state");
+    const users = Object.values(state.users);
+    
+    $("#statTotalUsers").textContent = users.length;
+
+    let fbHtmlView = "";
+    let manageFbListHtml = "";
+
+    (state.firebases || []).forEach(fb => {
+      const isActive = fb.online > 0;
+      const statusBadge = isActive 
+        ? `<span class="badge on"><span class="pulse green"></span>Online</span>` 
+        : `<span class="badge off"><span class="pulse red"></span>Offline</span>`;
+
+      // View Table Row
+      fbHtmlView += `
+        <tr>
+          <td style="font-weight:600;">${fb.label}</td>
+          <td>${statusBadge}</td>
+          <td style="font-size:14px;font-weight:600;">${fb.total || 0}</td>
+          <td style="font-size:14px;font-weight:600;color:var(--green);">${fb.online || 0}</td>
+          <td style="font-size:14px;font-weight:600;color:var(--red);">${fb.offline || 0}</td>
+        </tr>
+      `;
+
+      // Manage List Card
+      manageFbListHtml += `
+        <div class="fb-card" onclick="showFbDetails('${fb.id}')">
+          <div>
+            <div style="font-weight:600;font-size:14px; margin-bottom:4px;">${fb.label}</div>
+            <div style="font-size:11px;color:var(--muted);word-break:break-all;">${fb.url}</div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
+            <div>${statusBadge}</div>
+            <button class="btn danger small" onclick="event.stopPropagation(); deleteFb('${fb.id}')">Delete</button>
+          </div>
+        </div>
+      `;
+    });
+
+    $("#viewFbRows").innerHTML = fbHtmlView || '<tr><td colspan="5" style="text-align:center;padding:30px;color:var(--muted);">No firebases connected.</td></tr>';
+    $("#manageFbList").innerHTML = manageFbListHtml || '<div style="text-align:center;padding:30px;color:var(--muted);">No firebases connected.</div>';
+
+    // Render Users
+    const userRows = Object.entries(state.users).map(([uid, u]) => {
+      const status = u.is_banned ? '<span class="badge off">Banned</span>' : '<span class="badge on">Active</span>';
+      const deleteBtn = uid === OWNER_ID ? '' : `<button class="btn danger small" onclick="deleteUser('${uid}')">Delete</button>`;
+      
+      const creditDisplay = uid === OWNER_ID 
+        ? `<div class="val-cell"><span class="infinity-text">∞</span></div>` 
+        : `<div class="val-cell"><span style="font-size:12px;font-weight:500;">${u.credits}</span></div>`;
+      
+      return `
+        <tr>
+          <td>${uid}</td>
+          <td style="font-weight:500;">${u.name}</td>
+          <td style="color:var(--muted);">@${u.username}</td>
+          <td>${creditDisplay}</td>
+          <td>${status}</td>
+          <td style="display:flex; gap:8px;">
+            <button class="btn ghost small" onclick="document.getElementById('adminTargetUid').value='${uid}'">Select</button>
+            ${deleteBtn}
+          </td>
+        </tr>
+      `;
+    }).join("");
+    $("#adminUserRows").innerHTML = userRows || '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--muted);">No active users.</td></tr>';
+  } catch(e) {
+    toast("Failed to load dashboard data", "err");
+  }
+}
+
+window.showFbDetails = (id) => {
+  // Find the data from the last API call stored in memory
+  const fb = MOCK_DB_CACHE.firebases.find(f => f.id === id);
+  if (!fb) return;
+
+  $("#detailFbLabel").textContent = fb.label;
+  $("#detailFbUrl").textContent = fb.url;
+  $("#detailTotalDevices").textContent = fb.total || 0;
+  $("#detailOnline").textContent = fb.online || 0;
+  $("#detailOffline").textContent = fb.offline || 0;
+
+  switchView("owner-fb-details");
+};
+
+// ==========================================
+// OWNER ACTIONS (REAL API)
+// ==========================================
+$("#adminGiveCredits").addEventListener("click", async () => {
+  const uid = $("#adminTargetUid").value.trim();
+  const amount = parseInt($("#adminCreditAmount").value, 10);
+  if (!uid || !amount || amount < 1) return toast("Invalid input", "err");
+  if (uid === OWNER_ID) return toast("Owner has infinite credits.", "ok");
+  
+  try {
+    await api("/credits/add", { method: "POST", body: JSON.stringify({ uid: parseInt(uid), amount }) });
+    toast(`Added ${amount} credits to ${uid}`, "ok");
+    renderOwnerData();
+  } catch(e) { toast(e.message, "err"); }
+});
+
+$("#adminBanBtn").addEventListener("click", async () => {
+  const uid = $("#adminBanUid").value.trim();
+  if (!uid) return toast("Enter user ID", "err");
+  if (uid === OWNER_ID) return toast("You are the owner, you cannot ban yourself!", "err");
+
+  try {
+    await api("/user/ban", { method: "POST", body: JSON.stringify({ uid: parseInt(uid), ban: true }) });
+    toast(`User ${uid} banned`, "ok");
+    renderOwnerData();
+  } catch(e) { toast(e.message, "err"); }
+});
+
+$("#adminUnbanBtn").addEventListener("click", async () => {
+  const uid = $("#adminBanUid").value.trim();
+  if (!uid) return toast("Enter user ID", "err");
+  if (uid === OWNER_ID) return toast("You are the owner, you cannot unban yourself!", "err");
+
+  try {
+    await api("/user/ban", { method: "POST", body: JSON.stringify({ uid: parseInt(uid), ban: false }) });
+    toast(`User ${uid} unbanned`, "ok");
+    renderOwnerData();
+  } catch(e) { toast(e.message, "err"); }
+});
+
+window.deleteUser = async (uid) => {
+  if (uid === OWNER_ID) return toast("You are the owner, you cannot delete yourself!", "err");
+  if (!confirm("Are you sure you want to DELETE this user? They will be permanently banned.")) return;
+  
+  try {
+    await api("/user/ban", { method: "POST", body: JSON.stringify({ uid: parseInt(uid), ban: true }) });
+    toast("User deleted and banned", "ok");
+    renderOwnerData();
+  } catch(e) { toast(e.message, "err"); }
+};
+
+window.deleteFb = async (id) => {
+  if (!confirm("Delete this firebase?")) return;
+  try {
+    await api("/firebase/remove", { method: "POST", body: JSON.stringify({ id }) });
+    toast("Firebase deleted", "ok");
+    renderOwnerData();
+  } catch(e) { toast(e.message, "err"); }
+};
+
+$("#addFbBtn").addEventListener("click", async () => {
+  const url = $("#newFbUrl").value.trim();
+  const label = $("#newFbLabel").value.trim();
+  if (!url) return toast("URL required", "err");
+  
+  try {
+    await api("/firebase/add", { method: "POST", body: JSON.stringify({ url, label }) });
+    toast("Firebase added successfully", "ok");
+    $("#newFbUrl").value = ""; $("#newFbLabel").value = "";
+    renderOwnerData();
+  } catch(e) { toast(e.message, "err"); }
+});
+
+// ==========================================
+// NAVIGATION
+// ==========================================
+function switchView(viewId) {
+  document.querySelectorAll("aside button[data-view]").forEach(b => b.classList.remove("active"));
+  const btn = document.querySelector(`aside button[data-view="${viewId}"]`);
+  if (btn) btn.classList.add("active");
+  
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("on"));
+  const view = document.querySelector(`#view-${viewId}`);
+  if (view) view.classList.add("on");
+}
+
+document.querySelectorAll("aside button[data-view]").forEach(btn => {
+  btn.addEventListener("click", () => switchView(btn.dataset.view));
+});
+
+// Fake Bombing Logic for UI
+$("#sendStart").addEventListener("click", () => {
+  const count = parseInt($("#sendCount").value, 10);
+  if (!count || count < 1) return toast("Invalid count", "err");
+  
+  $("#sendProgress").hidden = false;
+  $("#progFill").style.width = "0%";
+  $("#progText").textContent = "Starting...";
+  
+  let sent = 0;
+  const timer = setInterval(() => {
+    sent += 1;
+    const pct = Math.floor((sent / count) * 100);
+    $("#progFill").style.width = pct + "%";
+    $("#progText").innerHTML = `Sent: ${sent} / ${count} (${pct}%)`;
+    
+    if (sent >= count) {
+      clearInterval(timer);
+      toast("Bombing finished", "ok");
+      if (!IS_OWNER && USER_DATA) {
+        USER_DATA.credits -= count;
+        USER_DATA.uses += count;
+        $("#profCredits").textContent = USER_DATA.credits;
+        $("#profUses").textContent = USER_DATA.uses;
+        checkCreditStatus();
+        renderOwnerData();
+      }
+    }
+  }, 200);
+});
+</script>
+</body>
+</html>
