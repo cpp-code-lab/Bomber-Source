@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 app = FastAPI()
 
-# Allow the frontend to talk to the backend
+# Allow frontend to talk to backend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -46,7 +46,6 @@ def save(d):
         json.dump(d, f, indent=2, ensure_ascii=False)
     os.replace(tmp, DATA_FILE)
 
-# Auth Helper
 def auth_owner(x_admin_key: str = Header(None)):
     if x_admin_key != OWNER_SECRET:
         raise HTTPException(401, "Invalid Owner Key")
@@ -69,7 +68,7 @@ async def login(req: LoginReq):
         if uid_str in d.get("banned_users", []):
             return {"ok": False, "error": "banned"}
             
-        # Create user if not exists
+        # Create or update user with Telegram info
         if uid_str not in d["users"]:
             d["users"][uid_str] = {
                 "name": req.name,
@@ -79,7 +78,7 @@ async def login(req: LoginReq):
                 "is_banned": False
             }
         else:
-            # Update their TG name/username if they changed it
+            # Update names if they changed their TG profile
             d["users"][uid_str]["name"] = req.name
             d["users"][uid_str]["username"] = req.username
             
@@ -116,8 +115,15 @@ async def state(x_admin_key: str = Header(None)):
     async with _file_lock:
         d = load()
     
-    # Simulate fetching online stats (in production this would query firebase)
-    # We are just returning the saved list so the frontend can see what's in data.json
+    # Simulate fetching online stats for the UI
+    # In a real app, you would fetch actual devices from the firebase URLs here
+    for fb in d.get("firebases", []):
+        if "online" not in fb:
+            # Give dummy stats so the UI looks alive
+            fb["online"] = 15
+            fb["offline"] = 50
+            fb["total"] = 65
+
     return d
 
 class CreditOp(BaseModel):
@@ -149,6 +155,16 @@ async def user_ban(req: BanReq, x_admin_key: str = Header(None)):
         if uid_str not in d["users"]:
             d["users"][uid_str] = {"name": "User", "username": "user", "credits": 0, "uses": 0}
         d["users"][uid_str]["is_banned"] = req.ban
+        
+        # Also track banned users in a separate list for login rejection
+        if "banned_users" not in d:
+            d["banned_users"] = []
+            
+        if req.ban and uid_str not in d["banned_users"]:
+            d["banned_users"].append(uid_str)
+        elif not req.ban and uid_str in d["banned_users"]:
+            d["banned_users"].remove(uid_str)
+            
         save(d)
     return {"ok": True}
 
@@ -162,9 +178,10 @@ async def fb_add(req: FbAdd, x_admin_key: str = Header(None)):
     async with _file_lock:
         d = load()
         fid = str(int(time.time() * 1000))
-        # Simulate fetching random stats for UI preview
-        online = 15
-        offline = 50
+        
+        # Simulated stats
+        online = 12
+        offline = 30
         d["firebases"].append({
             "id": fid, 
             "url": req.url.rstrip("/"), 
